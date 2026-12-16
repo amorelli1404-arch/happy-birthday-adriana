@@ -1,0 +1,786 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🔒</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@700&family=Caveat:wght@500;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --deep: #ff5e3a;
+    --orange: #ff8a4c;
+    --peach: #ffb38a;
+    --pink: #ff7fa0;
+    --blush: #ffc6d3;
+    --cream: #fff3e6;
+    --gold: #ffd36b;
+    --script: "Dancing Script", "Segoe Script", "Brush Script MT", cursive;
+    --hand: "Caveat", "Segoe Print", "Bradley Hand", cursive;
+    --drop-ms: 13500ms;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; overflow: hidden; }
+  body { background: #ffd2b5; font-family: system-ui, sans-serif; }
+  canvas#petals { position: fixed; inset: 0; pointer-events: none; z-index: 20; }
+
+  /* ================= LOCK BOX (no words) ================= */
+  #lockScreen {
+    position: fixed; inset: 0; z-index: 30; display: grid; place-items: center;
+    background:
+      radial-gradient(circle at 50% 110%, rgba(255, 211, 107, .7), transparent 55%),
+      linear-gradient(165deg, #ffe1c6 0%, #ffb59c 50%, #ff8fae 100%);
+    transition: background-color 1s;
+  }
+  #lockScreen.gone { opacity: 0; pointer-events: none; transition: opacity .8s ease .6s; }
+
+  .lock { position: relative; width: 270px; display: flex; flex-direction: column; align-items: center;
+          animation: hover 3.5s ease-in-out infinite; }
+  @keyframes hover { 50% { transform: translateY(-10px); } }
+
+  .shackle {
+    width: 160px; height: 120px; margin-bottom: -30px;
+    border: 26px solid #ffe6d2; border-bottom: none; border-radius: 90px 90px 0 0;
+    box-shadow: inset 0 6px 0 rgba(255,255,255,.7), 0 -2px 0 #f3c2a3;
+    transform-origin: 85% 100%;
+    transition: transform .6s cubic-bezier(.3, 1.6, .5, 1);
+  }
+  .lock-body {
+    position: relative; width: 270px; height: 230px; border-radius: 48px;
+    background: linear-gradient(160deg, #ffb07a 0%, var(--orange) 40%, var(--pink) 100%);
+    box-shadow:
+      inset 0 10px 0 rgba(255,255,255,.35),
+      inset 0 -14px 0 rgba(200, 60, 70, .2),
+      0 24px 50px rgba(190, 70, 80, .35);
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 20px;
+  }
+  .keyhole { position: relative; width: 34px; height: 54px; }
+  .keyhole::before { content: ""; position: absolute; top: 0; left: 0; width: 34px; height: 34px; border-radius: 50%; background: #9c3a4a; }
+  .keyhole::after  { content: ""; position: absolute; top: 24px; left: 10px; width: 14px; height: 30px; border-radius: 0 0 7px 7px; background: #9c3a4a; }
+  .lock.open .keyhole::before, .lock.open .keyhole::after { background: var(--gold); box-shadow: 0 0 22px var(--gold); }
+
+  .field { display: flex; gap: 8px; }
+  .field input {
+    width: 168px; padding: 10px 12px; font: 600 1rem system-ui, sans-serif; color: #9c3a4a;
+    border: none; border-radius: 16px; background: var(--cream); outline: none; text-align: center;
+    box-shadow: inset 0 3px 0 rgba(156, 58, 74, .15);
+    transition: box-shadow .2s;
+  }
+  .field input:focus { box-shadow: inset 0 3px 0 rgba(156,58,74,.15), 0 0 0 4px rgba(255, 243, 230, .6); }
+  .field button {
+    width: 46px; border: none; border-radius: 16px; cursor: pointer;
+    background: var(--cream); color: var(--deep); font-size: 1.3rem;
+    box-shadow: 0 5px 0 #e9b49b; transition: transform .1s, box-shadow .1s;
+  }
+  .field button:hover  { background: #fff; }
+  .field button:active { transform: translateY(4px); box-shadow: 0 1px 0 #e9b49b; }
+
+  .lock.wrong { animation: shake .5s ease; }
+  .lock.wrong .field input { box-shadow: 0 0 0 4px #ff3d5e; }
+  @keyframes shake {
+    15%, 55% { transform: translateX(-16px) rotate(-3deg); }
+    35%, 75% { transform: translateX(16px) rotate(3deg); }
+  }
+  .lock.open .shackle { transform: translateY(-34px) rotate(24deg); }
+  .lock.falling { animation: fallAway 1s cubic-bezier(.6, 0, .9, .4) .55s forwards; }
+  @keyframes fallAway { to { transform: translateY(110vh) rotate(25deg); } }
+
+  /* ================= THE 10 SECOND DROP ================= */
+  #drop { position: fixed; inset: 0; overflow: hidden; }
+  #world {
+    position: absolute; top: 0; left: 0; width: 100%; height: 1000vh;
+    background: linear-gradient(180deg,
+      #ffe9d4 0%, #ffd2b5 18%, #ffb59c 40%, #ff9fa6 62%, #ff8fae 80%, #ffb0bf 92%, #ffc9c9 100%);
+    transition: transform var(--drop-ms) cubic-bezier(.5, 0, .2, 1);
+  }
+  .orb {
+    position: absolute; border-radius: 50%; filter: blur(8px);
+    background: radial-gradient(circle, rgba(255,255,255,.8), rgba(255,200,170,0) 70%);
+  }
+  .spark {
+    position: absolute; width: 6px; height: 6px; border-radius: 50%;
+    background: #fff; box-shadow: 0 0 10px 3px rgba(255, 230, 180, .9);
+    animation: twinkle 1.6s ease-in-out infinite alternate;
+  }
+  @keyframes twinkle { from { opacity: .2; transform: scale(.6); } to { opacity: 1; transform: scale(1.2); } }
+  .streak {
+    position: absolute; width: 2px; border-radius: 2px;
+    background: linear-gradient(rgba(255,255,255,0), rgba(255,255,255,.75));
+  }
+
+  /* landing: the flower + message */
+  .landing {
+    position: absolute; left: 0; bottom: 0; width: 100%; height: 100vh;
+    display: flex; flex-direction: column; align-items: center; justify-content: flex-start;
+  }
+  .landing h1 {
+    position: relative; z-index: 3; margin-top: 7vh;
+    font-family: var(--script); font-weight: 700; text-align: center; line-height: 1;
+    font-size: clamp(3.2rem, 12vw, 8rem); color: #fff;
+    text-shadow: 0 3px 0 var(--pink), 0 12px 34px rgba(190, 60, 70, .45);
+    padding: 0 12px;
+  }
+  .landing h1 .word { display: inline-block; white-space: nowrap; }
+  .landing h1 .word span { display: inline-block; opacity: 0; transform: translateY(-160px) rotate(-14deg) scale(.6); }
+  .landed .landing h1 .word span { animation: letterDrop 1s cubic-bezier(.3, 1.6, .5, 1) forwards; }
+  @keyframes letterDrop { to { opacity: 1; transform: none; } }
+
+  .flower-wrap {
+    position: absolute; left: 50%; bottom: -14vmin; width: min(108vmin, 760px); aspect-ratio: 1;
+    transform: translateX(-50%);
+  }
+  .flower-wrap svg { width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 18px 30px rgba(180, 60, 50, .3)); }
+  .flower-spin { transform-box: fill-box; transform-origin: center; }
+  .landed .flower-spin { animation: slowTurn 60s linear 3s infinite; }
+  @keyframes slowTurn { to { transform: rotate(360deg); } }
+
+  .ring { transform-box: fill-box; transform-origin: center; transform: scale(.08) rotate(-70deg); opacity: 0; }
+  .landed .ring { animation: unfurl 2.2s cubic-bezier(.25, 1.25, .4, 1) forwards; animation-delay: var(--d); }
+  @keyframes unfurl { to { transform: scale(1) rotate(0deg); opacity: 1; } }
+  .core { transform-box: fill-box; transform-origin: center; transform: scale(0); }
+  .landed .core { animation: unfurl 1s cubic-bezier(.3, 1.8, .5, 1) 1.5s forwards, breathe 3s ease-in-out 3s infinite; }
+  @keyframes breathe { 50% { transform: scale(1.08); } }
+  .halo { opacity: 0; transition: opacity 2.5s ease; }
+  .landed .halo { opacity: 1; }
+
+  #replay {
+    position: absolute; right: 20px; bottom: 20px; z-index: 4;
+    width: 50px; height: 50px; border-radius: 50%; border: 2px solid rgba(255,255,255,.85);
+    background: rgba(255,255,255,.25); color: #fff; font-size: 1.4rem; cursor: pointer;
+    opacity: 0; transition: opacity 1s ease 4s, background .2s;
+  }
+  .landed #replay { opacity: 1; }
+  #replay:hover { background: rgba(255,255,255,.45); }
+
+  /* ---------- camera sway while falling ---------- */
+  /* period chosen so the sway is exactly centred at the moment we land (12.6s / 3.75 cycles) */
+  #camera { position: absolute; inset: 0; }
+  .falling #camera { animation: sway 3.36s ease-in-out infinite; }
+  .landed #camera  { animation: settle .9s ease-out forwards; }
+  @keyframes sway {
+    0%, 100% { transform: scale(1.07) rotate(-1.4deg) translateX(-10px); }
+    50%      { transform: scale(1.07) rotate(1.4deg)  translateX(10px); }
+  }
+  @keyframes settle { from { transform: scale(1.07); } to { transform: none; } }
+
+  /* soft clouds you fall through */
+  .cloud {
+    position: absolute; border-radius: 50%; filter: blur(10px);
+    background:
+      radial-gradient(ellipse at 35% 55%, rgba(255,255,255,.85), rgba(255,255,255,0) 60%),
+      radial-gradient(ellipse at 65% 45%, rgba(255,245,235,.8), rgba(255,255,255,0) 62%);
+  }
+
+  /* near-camera bokeh that whooshes up past you */
+  #near { position: fixed; inset: 0; pointer-events: none; z-index: 18; overflow: hidden; transition: opacity 1s; }
+  #near.calm { opacity: 0; }
+  .bokeh {
+    position: absolute; bottom: -30vh; border-radius: 50%; filter: blur(6px);
+    animation: whoosh linear infinite;
+  }
+  @keyframes whoosh { to { transform: translateY(-170vh); } }
+
+  /* ---------- messages that pass by while falling ---------- */
+  #messages { position: fixed; inset: 0; z-index: 25; pointer-events: none; display: grid; place-items: center; }
+  .msg {
+    grid-area: 1 / 1; text-align: center; padding: 0 6vw;
+    font-family: var(--script); font-weight: 700; line-height: 1.1;
+    font-size: clamp(3rem, 11vw, 6.5rem); color: #fff;
+    text-shadow: 0 4px 0 #ff6f91, 0 0 30px rgba(200, 50, 70, .55), 0 0 60px rgba(255, 120, 90, .5);
+    opacity: 0;
+    animation: passBy var(--life) cubic-bezier(.3, .7, .4, 1) forwards;
+    animation-delay: var(--at);
+  }
+  @keyframes passBy {
+    0%   { opacity: 0; transform: translateY(40vh) scale(.4); filter: blur(14px); }
+    18%  { opacity: 1; transform: translateY(0) scale(1); filter: blur(0); }
+    76%  { opacity: 1; transform: translateY(-4vh) scale(1.03); filter: blur(0); }
+    100% { opacity: 0; transform: translateY(-60vh) scale(1.3); filter: blur(12px); }
+  }
+
+  /* ---------- polaroids that pass by while falling ---------- */
+  .polaroid {
+    grid-area: 1 / 1; position: relative; margin: 0;
+    width: min(68vw, 340px); padding: 10px 10px 40px;
+    background: #fffdf8; border-radius: 3px;
+    box-shadow: 0 20px 40px rgba(120, 40, 50, .35), 0 2px 4px rgba(0,0,0,.12);
+    opacity: 0;
+    animation: photoPass var(--life) cubic-bezier(.3, .7, .4, 1) forwards;
+    animation-delay: var(--at);
+  }
+  .polaroid.portrait { width: min(54vw, 270px); }
+  .polaroid img { display: block; width: 100%; border-radius: 2px; filter: saturate(1.05) contrast(1.02); }
+  .tape {
+    position: absolute; top: -14px; left: 50%; width: 96px; height: 28px; z-index: 1;
+    transform: translateX(-50%) rotate(-4deg);
+    background: repeating-linear-gradient(90deg, rgba(255, 190, 205, .82) 0 8px, rgba(255, 210, 220, .82) 8px 16px);
+    box-shadow: 0 1px 3px rgba(0,0,0,.12);
+  }
+  @keyframes photoPass {
+    0%   { opacity: 0; transform: translateY(60vh) rotate(calc(var(--tilt) * -3)) scale(.6); filter: blur(10px); }
+    18%  { opacity: 1; transform: translateY(0) rotate(var(--tilt)) scale(1); filter: blur(0); }
+    78%  { opacity: 1; transform: translateY(-5vh) rotate(calc(var(--tilt) * .6)) scale(1.02); filter: blur(0); }
+    100% { opacity: 0; transform: translateY(-75vh) rotate(calc(var(--tilt) * 2.5)) scale(1.15); filter: blur(10px); }
+  }
+
+  /* ---------- landing polish ---------- */
+  .landed .halo { animation: haloPulse 4s ease-in-out 2.5s infinite; }
+  @keyframes haloPulse { 50% { opacity: .55; } }
+  .landing h1 .name {
+    display: block; margin-top: .05em; font-size: 1.18em; color: #fff4d2;
+    text-shadow: 0 3px 0 var(--deep), 0 0 36px rgba(255, 211, 107, .9);
+  }
+  .landed .landing h1 { animation: titleGlow 3.5s ease-in-out 4s infinite; }
+  @keyframes titleGlow { 50% { filter: drop-shadow(0 0 18px rgba(255, 240, 200, .95)); } }
+
+  /* ---------- music toggle ---------- */
+  #sound {
+    position: fixed; left: 16px; top: 16px; z-index: 45; width: 44px; height: 44px;
+    border-radius: 50%; border: 2px solid rgba(255,255,255,.8); background: rgba(255,255,255,.25);
+    color: #fff; font-size: 1.1rem; cursor: pointer; backdrop-filter: blur(4px);
+  }
+  #sound:hover { background: rgba(255,255,255,.45); }
+  /* YouTube requires its player to stay visible, so it sits as a small "now playing" card */
+  #ytCard {
+    position: fixed; left: 14px; bottom: 14px; z-index: 44; width: 200px; aspect-ratio: 16 / 9;
+    border-radius: 12px; overflow: hidden; opacity: .9;
+    box-shadow: 0 8px 20px rgba(120, 40, 50, .3), 0 0 0 2px rgba(255,255,255,.7);
+  }
+  #ytCard iframe { width: 100%; height: 100%; border: 0; pointer-events: none; }
+
+  /* ---------- the envelope ---------- */
+  .envelope {
+    position: fixed; left: 50%; bottom: 5vh; z-index: 26;
+    width: min(74vw, 300px); aspect-ratio: 3 / 2;
+    transform: translate(-50%, 170%) rotate(-4deg);
+    transition: transform 1.3s cubic-bezier(.3, 1.35, .5, 1);
+    cursor: pointer; perspective: 900px;
+  }
+  .envelope.show { transform: translate(-50%, 0) rotate(-4deg); animation: envBob 3s ease-in-out 1.3s infinite; }
+  @keyframes envBob { 50% { transform: translate(-50%, -8px) rotate(-2deg); } }
+  .envelope:focus-visible { outline: 3px solid #fff; outline-offset: 6px; border-radius: 10px; }
+  .env-back, .env-front, .env-flap, .env-paper { position: absolute; }
+  .env-back  { inset: 0; border-radius: 10px; background: #efc3ab; box-shadow: 0 22px 40px rgba(150, 50, 60, .35); }
+  .env-paper { left: 7%; right: 7%; top: 6%; height: 82%; border-radius: 6px; background: #fffaf1;
+               transition: transform .8s ease .45s; }
+  .env-front { inset: 0; border-radius: 10px; z-index: 2;
+               background: linear-gradient(170deg, #ffe6d4, #f9cdb6);
+               clip-path: polygon(0 0, 50% 56%, 100% 0, 100% 100%, 0 100%); }
+  .env-flap  { left: 0; right: 0; top: 0; height: 62%; z-index: 3;
+               background: linear-gradient(#f6c7ad, #eeb49a);
+               clip-path: polygon(0 0, 100% 0, 50% 100%);
+               transform-origin: top; transition: transform .7s ease, z-index 0s .35s; }
+  .seal {
+    position: absolute; left: 50%; top: 60%; width: 58px; height: 58px; margin: -29px 0 0 -29px; z-index: 4;
+    border-radius: 47% 53% 50% 50% / 52% 48% 52% 48%;
+    background: radial-gradient(circle at 35% 30%, #ff8b7b, #c9314d 62%, #a2223b);
+    box-shadow: 0 3px 6px rgba(80, 10, 20, .35), inset 0 0 0 5px rgba(255,255,255,.08);
+    display: grid; place-items: center;
+    font: 700 1.7rem var(--hand); color: #ffd9cf; text-shadow: 0 -1px 0 rgba(0,0,0,.25);
+    animation: sealGlow 1.8s ease-in-out infinite; transition: transform .4s, opacity .4s;
+  }
+  @keyframes sealGlow { 50% { box-shadow: 0 3px 6px rgba(80,10,20,.35), 0 0 0 10px rgba(255,255,255,.25); } }
+  .envelope.opened .seal      { transform: scale(1.4) rotate(25deg); opacity: 0; }
+  .envelope.opened .env-flap  { transform: rotateX(180deg); z-index: 0; }
+  .envelope.opened .env-paper { transform: translateY(-55%); }
+
+  /* ---------- the letter ---------- */
+  #letter {
+    position: fixed; inset: 0; z-index: 40; display: grid; place-items: center;
+    background: rgba(110, 35, 45, .28); backdrop-filter: blur(4px);
+    opacity: 0; pointer-events: none; transition: opacity .6s;
+  }
+  #letter.open { opacity: 1; pointer-events: auto; }
+  .paper {
+    position: relative; width: min(88vw, 470px); padding: 46px 36px 40px;
+    font-family: var(--hand); font-weight: 500; font-size: clamp(1.4rem, 5vw, 1.8rem);
+    line-height: 1.6em; color: #5b2a35;
+    background-color: #fffaf1;
+    background-image:
+      radial-gradient(circle at 20% 15%, rgba(255, 200, 160, .18), transparent 40%),
+      repeating-linear-gradient(transparent 0 calc(1.6em - 1px), rgba(255, 127, 160, .28) calc(1.6em - 1px) 1.6em);
+    background-position: 0 0, 0 46px;
+    border-radius: 4px;
+    box-shadow: 0 30px 60px rgba(90, 20, 30, .35), 0 0 0 1px rgba(200, 140, 120, .25);
+    transform: translateY(50vh) scale(.3) rotate(-10deg);
+    transition: transform 1s cubic-bezier(.3, 1.3, .5, 1);
+  }
+  #letter.open .paper { transform: rotate(-1.2deg); }
+  #letterText { white-space: pre-line; min-height: 9.6em; }
+  .caret { display: inline-block; width: 2px; height: 1em; margin-left: 2px; background: #c9314d;
+           vertical-align: -.1em; animation: blink .8s steps(1) infinite; }
+  @keyframes blink { 50% { opacity: 0; } }
+  .sign { font-weight: 700; font-size: 1.15em; color: #c9314d; }
+  .pressed { position: absolute; right: -26px; top: -30px; width: 110px; transform: rotate(18deg); opacity: .92;
+             filter: drop-shadow(0 6px 8px rgba(120, 40, 40, .25)); }
+  .pressed .ring, .pressed .core, .pressed .halo { transform: none; opacity: 1; animation: none; }
+  .pressed svg { width: 100%; height: auto; overflow: visible; }
+  #closeLetter {
+    position: absolute; right: 12px; bottom: 10px; width: 38px; height: 38px; border-radius: 50%;
+    border: none; background: transparent; color: #c9314d; font-size: 1.4rem; cursor: pointer; opacity: .6;
+  }
+  #closeLetter:hover { opacity: 1; background: rgba(201, 49, 77, .08); }
+
+  @media (prefers-reduced-motion: reduce) { :root { --drop-ms: 1500ms; } }
+</style>
+</head>
+<body>
+
+<!-- ============ LOCK BOX ============ -->
+<section id="lockScreen">
+  <form class="lock" id="lock" autocomplete="off">
+    <div class="shackle"></div>
+    <div class="lock-body">
+      <div class="keyhole"></div>
+      <div class="field">
+        <input type="date" id="bday" required aria-label="Birthday">
+        <button type="submit" aria-label="Unlock">🔑</button>
+      </div>
+    </div>
+  </form>
+</section>
+
+<!-- ============ DROP ============ -->
+<div id="drop" hidden>
+ <div id="camera">
+  <div id="world">
+    <section class="landing">
+      <h1 id="hbd" aria-label="Happy Birthday Adriana"></h1>
+      <div class="flower-wrap" id="flower"></div>
+    </section>
+  </div>
+ </div>
+ <button id="replay" aria-label="Replay">↺</button>
+</div>
+<div id="near"></div>
+
+<!-- ============ MUSIC ============ -->
+<!-- put the song in this folder as oxygen.mp3 -->
+<audio id="song" src="oxygen.mp3" loop preload="auto"></audio>
+<button id="sound" aria-label="Mute music" hidden>🔊</button>
+<div id="ytCard" hidden><div id="yt"></div></div>
+
+<!-- ============ ENVELOPE + LETTER ============ -->
+<div class="envelope" id="envelope" role="button" tabindex="0" aria-label="Open the letter">
+  <div class="env-back"></div>
+  <div class="env-paper"></div>
+  <div class="env-front"></div>
+  <div class="env-flap"></div>
+  <div class="seal">R</div>
+</div>
+
+<div id="letter" role="dialog" aria-modal="true" aria-label="Letter">
+  <div class="paper" id="paper">
+    <div class="pressed" id="pressed"></div>
+    <div id="letterText"></div>
+    <button id="closeLetter" aria-label="Close letter">✕</button>
+  </div>
+</div>
+<div id="messages" aria-live="polite"></div>
+
+<canvas id="petals"></canvas>
+
+<script>
+  // ---------------- settings ----------------
+  const SECRET_BIRTHDAY = "2008-12-17";      // 17 Dec 2008 -> 18 on 17 Dec 2026
+  const DROP_MS = 13500;
+  const PETAL_COLORS = ["#ff8a4c", "#ff7fa0", "#ffb38a", "#ffc6d3", "#ff5e3a", "#ffd36b"];
+  const pick = a => a[Math.floor(Math.random() * a.length)];
+  const rand = (a, b) => a + Math.random() * (b - a);
+
+  // ---------------- the big orange flower (SVG) ----------------
+  // Each ring is a layer of petals; outer rings are bigger + pinker, inner are smaller + golden.
+  const RINGS = [
+    { n: 16, len: 190, w: .34, rot: 0,   base: "#ff5e3a", tip: "#ff9fb4", d: 0    },
+    { n: 15, len: 168, w: .34, rot: 12,  base: "#ff6338", tip: "#ffb29a", d: .25  },
+    { n: 13, len: 140, w: .35, rot: 5,   base: "#ff7040", tip: "#ffc0a0", d: .5   },
+    { n: 11, len: 108, w: .37, rot: 17,  base: "#ff7d45", tip: "#ffd0b0", d: .75  },
+    { n: 9,  len: 76,  w: .40, rot: 8,   base: "#ff8c4c", tip: "#ffe1c4", d: 1.0  },
+    { n: 7,  len: 48,  w: .45, rot: 25,  base: "#ff9a55", tip: "#fff0dc", d: 1.2  },
+  ];
+
+  function petalPath(len, w) {
+    const W = len * w;
+    return `M0,0 C${W},${-len * .18} ${W * 1.15},${-len * .72} 0,${-len}
+            C${-W * 1.15},${-len * .72} ${-W},${-len * .18} 0,0 Z`;
+  }
+
+  function buildFlower() {
+    let defs = "", rings = "";
+    RINGS.forEach((r, i) => {
+      defs += `<linearGradient id="g${i}" x1="0" y1="1" x2="0" y2="0">
+                 <stop offset="0" stop-color="${r.base}"/>
+                 <stop offset=".55" stop-color="${r.base}" stop-opacity=".92"/>
+                 <stop offset="1" stop-color="${r.tip}"/>
+               </linearGradient>`;
+      let petals = "";
+      for (let k = 0; k < r.n; k++) {
+        const a = r.rot + (360 / r.n) * k;
+        petals += `<g transform="rotate(${a})">
+            <path d="${petalPath(r.len, r.w)}" fill="url(#g${i})" stroke="rgba(160,40,40,.18)" stroke-width="1"/>
+            <path d="M0,${-r.len * .12} Q${r.len * .04},${-r.len * .5} 0,${-r.len * .85}"
+                  stroke="rgba(255,255,255,.35)" stroke-width="1.6" fill="none"/>
+          </g>`;
+      }
+      rings += `<g class="ring" style="--d:${r.d}s">${petals}</g>`;
+    });
+    let stamens = "";
+    for (let k = 0; k < 34; k++) {
+      const a = k * 137.5 * Math.PI / 180, rr = 6 + Math.sqrt(k) * 4.4;
+      stamens += `<circle cx="${(Math.cos(a) * rr).toFixed(1)}" cy="${(Math.sin(a) * rr).toFixed(1)}"
+                   r="${(3.4 - k * .05).toFixed(1)}" fill="${k % 3 ? "#ffb02e" : "#ff7a2e"}"/>`;
+    }
+    document.getElementById("flower").innerHTML = `
+      <svg viewBox="-220 -220 440 440">
+        <defs>
+          ${defs}
+          <radialGradient id="haloG"><stop offset="0" stop-color="#fff1c9" stop-opacity=".9"/>
+            <stop offset="1" stop-color="#ffb38a" stop-opacity="0"/></radialGradient>
+          <radialGradient id="coreG"><stop offset="0" stop-color="#fff3b0"/>
+            <stop offset=".6" stop-color="#ffd36b"/><stop offset="1" stop-color="#ff9a3c"/></radialGradient>
+        </defs>
+        <circle class="halo" r="220" fill="url(#haloG)"/>
+        <g class="flower-spin">
+          ${rings}
+          <g class="core"><circle r="34" fill="url(#coreG)"/>${stamens}</g>
+        </g>
+      </svg>`;
+  }
+
+  // ---------------- things you fall past ----------------
+  function buildSky() {
+    const world = document.getElementById("world");
+    world.querySelectorAll(".orb, .spark, .streak, .cloud").forEach(n => n.remove());
+    const add = (cls, css) => { const d = document.createElement("div"); d.className = cls; Object.assign(d.style, css); world.prepend(d); };
+    for (let i = 0; i < 40; i++) {
+      const s = rand(60, 220);
+      add("orb", { width: `${s}px`, height: `${s}px`, left: `${rand(-5, 95)}%`, top: `${rand(2, 88)}%`, opacity: rand(.25, .7) });
+    }
+    for (let i = 0; i < 90; i++) {
+      add("spark", { left: `${rand(2, 98)}%`, top: `${rand(1, 90)}%`, animationDelay: `${rand(0, 1.6)}s` });
+    }
+    for (let i = 0; i < 70; i++) {
+      add("streak", { left: `${rand(0, 100)}%`, top: `${rand(5, 85)}%`, height: `${rand(60, 220)}px`, opacity: rand(.3, .8) });
+    }
+    for (let i = 0; i < 26; i++) {
+      const w = rand(40, 80);
+      add("cloud", { width: `${w}vw`, height: `${w * .35}vw`, left: `${rand(-35, 75)}%`, top: `${rand(3, 86)}%`, opacity: rand(.5, .9) });
+    }
+  }
+
+  // ---------------- near-camera bokeh ----------------
+  function buildNear() {
+    const near = document.getElementById("near");
+    near.innerHTML = "";
+    near.classList.remove("calm");
+    for (let i = 0; i < 14; i++) {
+      const b = document.createElement("span");
+      const s = rand(40, 140);
+      b.className = "bokeh";
+      Object.assign(b.style, {
+        width: `${s}px`, height: `${s}px`, left: `${rand(-5, 95)}%`,
+        background: `radial-gradient(circle, ${pick(PETAL_COLORS)}cc, transparent 70%)`,
+        animationDuration: `${rand(1.1, 2.2)}s`, animationDelay: `${-rand(0, 2)}s`,
+      });
+      near.appendChild(b);
+    }
+  }
+
+  // ---------------- messages that pass by while falling ----------------
+  const MESSAGES = [
+    { text: "Happy Birthday",            at: 0.5 },
+    { text: "You are an amazing friend", at: 4.3 },
+    { text: "Wish you the best",         at: 8.1 },
+  ];
+  const MESSAGE_LIFE = 2.7;
+  const PHOTOS = [
+    { src: "photos/photo1.jpg", at: 2.4,  tilt: -5, portrait: false },
+    { src: "photos/photo2.jpg", at: 6.2,  tilt: 4,  portrait: true  },
+    { src: "photos/photo3.jpg", at: 10.0, tilt: -3, portrait: false },
+  ];
+  const PHOTO_LIFE = 2.6;
+  PHOTOS.forEach(p => { new Image().src = p.src; });      // preload so they're ready mid-fall
+
+  function buildMessages() {
+    const box = document.getElementById("messages");
+    box.innerHTML = "";
+    PHOTOS.forEach(p => {
+      const card = document.createElement("figure");
+      card.className = p.portrait ? "polaroid portrait" : "polaroid";
+      card.style.setProperty("--at", `${p.at}s`);
+      card.style.setProperty("--life", `${PHOTO_LIFE}s`);
+      card.style.setProperty("--tilt", `${p.tilt}deg`);
+      card.innerHTML = `<span class="tape"></span><img src="${p.src}" alt="">`;
+      const img = card.querySelector("img");
+      img.addEventListener("error", () => { img.src = `${p.src}?retry=${Date.now()}`; }, { once: true });
+      box.appendChild(card);
+    });
+    MESSAGES.forEach(m => {
+      const line = document.createElement("div");
+      line.className = "msg";
+      line.textContent = m.text;
+      line.style.setProperty("--at", `${m.at}s`);
+      line.style.setProperty("--life", `${MESSAGE_LIFE}s`);
+      box.appendChild(line);
+    });
+  }
+
+  function buildTitle() {
+    const hbd = document.getElementById("hbd");
+    hbd.innerHTML = "";
+    let n = 0;
+    "Happy Birthday Adriana".split(" ").forEach(word => {
+      const w = document.createElement("span");
+      w.className = word === "Adriana" ? "word name" : "word";
+      for (const ch of word) {
+        const s = document.createElement("span");
+        s.textContent = ch;
+        s.style.animationDelay = `${2.2 + n++ * .09}s`;
+        w.appendChild(s);
+      }
+      hbd.append(w, " ");
+    });
+  }
+
+  // ---------------- petals canvas ----------------
+  const canvas = document.getElementById("petals");
+  const ctx = canvas.getContext("2d");
+  let petals = [];
+  let mode = "idle";              // idle | falling (we're dropping, so petals rush up) | landed
+  const resize = () => { canvas.width = innerWidth; canvas.height = innerHeight; };
+  addEventListener("resize", resize); resize();
+
+  function spawn(x, y, kind) {
+    const a = Math.random() * Math.PI * 2, s = rand(3, 10);
+    const base = { x, y, w: rand(6, 13), rot: rand(0, 6), spin: rand(-.07, .07), sway: rand(0, 6), color: pick(PETAL_COLORS) };
+    if (kind === "burst") return { ...base, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 3, g: .06, life: 220 };
+    if (kind === "rush")  return { ...base, vx: rand(-.4, .4), vy: rand(-14, -7), g: 0, life: 200 };
+    if (kind === "glow")  return { ...base, vx: rand(-.3, .3), vy: rand(-1.6, -.5), g: -0.001, life: rand(120, 260),
+                                   w: rand(1.5, 3.5), color: pick(["#fff4d2", "#ffd36b", "#ffffff"]), glow: true };
+    return { ...base, vx: rand(-.5, .5), vy: rand(.6, 1.6), g: .01, life: 1000 };
+  }
+  function frame() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    if (mode === "falling" && petals.length < 90) petals.push(spawn(rand(0, canvas.width), canvas.height + 20, "rush"));
+    if (mode !== "falling" && petals.length < 35 && Math.random() < .35) petals.push(spawn(rand(0, canvas.width), -20, "drift"));
+    if (mode === "landed" && Math.random() < .5) {
+      const fr = document.getElementById("flower").getBoundingClientRect();
+      petals.push(spawn(fr.left + fr.width / 2 + rand(-fr.width * .3, fr.width * .3), fr.top + fr.height * .5, "glow"));
+    }
+    petals = petals
+      .map(p => ({ ...p, x: p.x + p.vx + Math.sin(p.sway) * .7, y: p.y + p.vy,
+                   vy: p.g ? Math.min(p.vy + p.g, 2.4) : p.vy, sway: p.sway + .03, rot: p.rot + p.spin, life: p.life - 1 }))
+      .filter(p => p.life > 0 && p.y > -60 && p.y < canvas.height + 40);
+    for (const p of petals) {
+      if (p.glow) {
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, p.life / 60) * (.6 + .4 * Math.sin(p.sway * 4));
+        ctx.fillStyle = p.color; ctx.shadowColor = "#ffe8a8"; ctx.shadowBlur = 12;
+        ctx.beginPath(); ctx.arc(p.x, p.y, p.w, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+        continue;
+      }
+      const stretch = p.g === 0 ? 2.2 : 1;
+      ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.g === 0 ? Math.PI / 2 : p.rot);
+      ctx.globalAlpha = Math.min(1, p.life / 50);
+      ctx.fillStyle = p.color;
+      ctx.beginPath(); ctx.ellipse(0, 0, p.w * stretch, p.w * .55, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "rgba(255,255,255,.35)";
+      ctx.beginPath(); ctx.ellipse(-p.w * .3, -p.w * .12, p.w * .4, p.w * .18, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    }
+    requestAnimationFrame(frame);
+  }
+  frame();
+  const burst = (x, y, n) => { for (let i = 0; i < n; i++) petals.push(spawn(x, y, "burst")); };
+
+  // ---------------- lock logic ----------------
+  const lockScreen = document.getElementById("lockScreen");
+  const lock = document.getElementById("lock");
+  const input = document.getElementById("bday");
+
+  lock.addEventListener("submit", e => {
+    e.preventDefault();
+    if (input.value !== SECRET_BIRTHDAY) {
+      lock.classList.remove("wrong"); void lock.offsetWidth; lock.classList.add("wrong");
+      return;
+    }
+    lock.classList.remove("wrong");
+    lock.classList.add("open");
+    const r = lock.getBoundingClientRect();
+    burst(r.left + r.width / 2, r.top + 60, 90);
+    setTimeout(() => lock.classList.add("falling"), 300);
+    lockScreen.classList.add("gone");
+    setTimeout(startDrop, 1300);
+  });
+
+  // ---------------- the drop ----------------
+  const drop = document.getElementById("drop");
+  const world = document.getElementById("world");
+
+  function startDrop() {
+    lockScreen.hidden = true;
+    drop.hidden = false;
+    buildSky(); buildFlower(); buildTitle(); buildNear(); buildMessages();
+    drop.classList.remove("landed");
+    drop.classList.add("falling");
+    world.style.transition = "none";
+    world.style.transform = "translateY(0)";
+    void world.offsetWidth;
+    world.style.transition = "";
+    mode = "falling";
+    requestAnimationFrame(() => { world.style.transform = "translateY(-900vh)"; });
+    setTimeout(() => { mode = "landed"; document.getElementById("near").classList.add("calm"); }, DROP_MS - 1400);
+    setTimeout(() => { drop.classList.remove("falling"); drop.classList.add("landed"); }, DROP_MS - 900);
+    setTimeout(() => burst(innerWidth / 2, innerHeight * .8, 120), DROP_MS + 1600);
+  }
+
+  document.getElementById("replay").addEventListener("click", () => { hideEnvelope(); startDrop(); });
+
+  // ---------------- music ----------------
+  // Uses oxygen.mp3 if it's in the folder, otherwise streams the official video from YouTube.
+  const song = document.getElementById("song");
+  const soundBtn = document.getElementById("sound");
+  const ytCard = document.getElementById("ytCard");
+  const SONG_VOLUME = 0.8;
+  const YT_VIDEO_ID = "zxXN2IoNvuI";          // Johnny Huynh - OXYGEN (Official Video)
+  const FADE_STEP_MS = 100;
+  let ytPlayer = null, ytReady = false, source = null, muted = false;
+
+  // load the YouTube player in the background so it's ready the moment she unlocks
+  window.onYouTubeIframeAPIReady = () => {
+    ytPlayer = new YT.Player("yt", {
+      videoId: YT_VIDEO_ID,
+      playerVars: { controls: 0, playsinline: 1, loop: 1, playlist: YT_VIDEO_ID, rel: 0, disablekb: 1 },
+      events: {
+        onReady: () => { ytReady = true; },
+        onError: e => console.warn("YouTube player error", e.data),
+      },
+    });
+  };
+  const ytScript = document.createElement("script");
+  ytScript.src = "https://www.youtube.com/iframe_api";
+  document.head.appendChild(ytScript);
+
+  function fadeIn(setVolume, max) {
+    let v = 0;
+    const id = setInterval(() => { v = Math.min(max, v + max / 20); setVolume(v); if (v >= max) clearInterval(id); }, FADE_STEP_MS);
+  }
+
+  function startMusic() {
+    if (source) return;
+    const mp3Missing = song.error || song.networkState === HTMLMediaElement.NETWORK_NO_SOURCE;
+    if (!mp3Missing) {
+      source = "mp3";
+      song.volume = 0;
+      song.play().then(() => { soundBtn.hidden = false; fadeIn(v => { song.volume = v; }, SONG_VOLUME); })
+                 .catch(() => { source = null; startYouTube(); });
+      return;
+    }
+    startYouTube();
+  }
+
+  function startYouTube() {
+    if (!ytReady) { console.warn("YouTube not ready (offline?) — continuing without music"); return; }
+    source = "youtube";
+    ytPlayer.setVolume(0);
+    ytPlayer.playVideo();                       // called inside the unlock click, so browsers allow sound
+    ytCard.hidden = false;
+    soundBtn.hidden = false;
+    fadeIn(v => ytPlayer.setVolume(v * 100), SONG_VOLUME);
+  }
+
+  soundBtn.addEventListener("click", () => {
+    muted = !muted;
+    if (source === "mp3") song.muted = muted;
+    if (source === "youtube") muted ? ytPlayer.mute() : ytPlayer.unMute();
+    soundBtn.textContent = muted ? "🔇" : "🔊";
+    soundBtn.setAttribute("aria-label", muted ? "Play music" : "Mute music");
+  });
+  lock.addEventListener("submit", () => { if (input.value === SECRET_BIRTHDAY) startMusic(); });
+
+  // ---------------- envelope + letter ----------------
+  const LETTER = [
+    "Happy 18th Adriana,",
+    "",
+    "You mean a lot to me. I wish you the best in the future, and I'll always be happy to help.",
+    "",
+    "Hope you enjoyed the gift.",
+    "",
+    "Much love,",
+  ].join("\n");
+  const SIGNATURE = "your friend Riccardo";
+  const ENVELOPE_AFTER_LANDING_MS = 4800;
+  const TYPE_MS = 38;
+
+  const envelope = document.getElementById("envelope");
+  const letter = document.getElementById("letter");
+  const letterText = document.getElementById("letterText");
+  let typing = null;
+
+  function showEnvelope() { envelope.classList.remove("opened"); envelope.classList.add("show"); }
+  function hideEnvelope() { envelope.classList.remove("show", "opened"); }
+
+  function renderLetter(count) {
+    const body = LETTER.slice(0, count);
+    const signed = Math.max(0, count - LETTER.length);
+    letterText.textContent = body;
+    if (signed > 0) {
+      const s = document.createElement("span");
+      s.className = "sign";
+      s.textContent = "\n" + SIGNATURE.slice(0, signed);
+      letterText.appendChild(s);
+    }
+    if (count < LETTER.length + SIGNATURE.length) {
+      const caret = document.createElement("span");
+      caret.className = "caret";
+      letterText.appendChild(caret);
+    }
+  }
+
+  function typeLetter() {
+    const total = LETTER.length + SIGNATURE.length;
+    let i = 0;
+    clearTimeout(typing);
+    letterText.style.minHeight = "";
+    renderLetter(total);                                   // measure the finished letter first
+    letterText.style.minHeight = `${letterText.offsetHeight}px`;
+    const step = () => {
+      renderLetter(++i);
+      if (i >= total) return;
+      const ch = (LETTER + SIGNATURE)[i - 1];
+      typing = setTimeout(step, ".,".includes(ch) ? TYPE_MS * 9 : ch === "\n" ? TYPE_MS * 6 : TYPE_MS);
+    };
+    renderLetter(0);
+    typing = setTimeout(step, 900);
+  }
+
+  function openLetter() {
+    if (envelope.classList.contains("opened")) { letter.classList.add("open"); return; }
+    envelope.classList.add("opened");
+    const r = envelope.getBoundingClientRect();
+    burst(r.left + r.width / 2, r.top + r.height * .6, 70);
+    document.getElementById("pressed").innerHTML = document.getElementById("flower").innerHTML;
+    setTimeout(() => { letter.classList.add("open"); typeLetter(); }, 1100);
+  }
+  envelope.addEventListener("click", openLetter);
+  envelope.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openLetter(); } });
+
+  // tap the paper to finish typing instantly
+  document.getElementById("paper").addEventListener("click", e => {
+    if (e.target.id === "closeLetter") return;
+    clearTimeout(typing);
+    renderLetter(LETTER.length + SIGNATURE.length);
+  });
+  document.getElementById("closeLetter").addEventListener("click", () => letter.classList.remove("open"));
+
+  // envelope arrives a few seconds after we land
+  const _startDrop = startDrop;
+  startDrop = function () {
+    hideEnvelope();
+    _startDrop();
+    setTimeout(showEnvelope, DROP_MS + ENVELOPE_AFTER_LANDING_MS);
+  };
+</script>
+</body>
+</html>

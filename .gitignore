@@ -1,0 +1,4 @@
+__pycache__/
+*.pyc
+# the song is copyrighted, so it is never committed
+*.mp3
